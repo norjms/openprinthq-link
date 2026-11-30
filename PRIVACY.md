@@ -12,8 +12,8 @@ OpenPrintHQ Link collects no personal data and has no telemetry.
   for them. These messages stay on the local network.
 - **To GitHub, when automatic updates are on:** a request for the latest release, once a day, and the
   download of a new release. GitHub sees the request as it would any download. Automatic updates can
-  be turned off when installing, or later in the hub, for each site. Version 0.1 does not update
-  itself yet.
+  be turned off when installing, or later in the hub, for each site. Automatic updates are not
+  built yet: up to 0.2.1 the site connector does not update itself or contact GitHub.
 
 ## What stays on the computer
 

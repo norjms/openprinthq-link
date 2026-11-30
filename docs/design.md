@@ -198,8 +198,8 @@ hub UI, per site.
   minutes, or the old version is put back.
 - The hub can pause updates for all sites, and shows each site's version. A
   release can be marked as a security release, which the hub highlights.
-- Docker sites update by image tag. The installer can run Legacy farm-style
-  pulls for the Link image only, or leave it to the owner.
+- Docker sites update by image tag. The installer can pull new Link images
+  automatically (for the Link image only), or leave it to the owner.
 
 Updates never open anything inbound. The connector fetches releases the same
 way it reaches the hub, with an outgoing HTTPS request.
