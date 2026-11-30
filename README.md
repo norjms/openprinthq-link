@@ -25,7 +25,11 @@ Design and prototype. The prototype in this repository has carried real
 traffic from printers at a home network to a hub in Oracle Cloud. See
 [docs/spike.md](docs/spike.md) for what was tested and what it found.
 
-Installers are not published yet.
+Early releases are out: the newest, 0.2.1, has Windows installers (MSI, x64
+and Arm) and site connector programs for Linux, macOS and Windows on the
+[Releases page](https://github.com/norjms/openprinthq-link/releases), and both
+container images below are published. The macOS and Linux packages in the
+table below are not built yet.
 
 ## Documents
 
