@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # OpenPrintHQ Link server, run in the hub's stack. It needs NET_ADMIN for the iptables redirect in its namespace.
-FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS TARGETARCH
 ARG OPHQ_APP_COMMIT=dev
 WORKDIR /src
@@ -10,9 +10,11 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
       -ldflags "-s -w -X main.version=$(printf %.7s "$OPHQ_APP_COMMIT")" -o /out/link-hub ./cmd/link-hub
 
-FROM alpine:3.22
+FROM alpine:3.25
 LABEL org.opencontainers.image.source=https://github.com/norjms/openprinthq-link org.opencontainers.image.licenses=AGPL-3.0-only
-RUN apk add --no-cache iptables ca-certificates && mkdir -p /data && chmod 700 /data
+# The system's own updates. A new date here is what brings newer ones in: the scan for known vulnerabilities says when.
+ARG OS_UPDATES=2026-12-23
+RUN apk upgrade --no-cache && apk add --no-cache iptables ca-certificates && mkdir -p /data && chmod 700 /data
 COPY --from=build /out/link-hub /usr/local/bin/link-hub
 VOLUME /data
 EXPOSE 8080 7001
