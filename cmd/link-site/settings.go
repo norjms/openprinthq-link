@@ -3,6 +3,7 @@
 package main
 
 import (
+	"log"
 	"os"
 	"strings"
 )
@@ -34,4 +35,17 @@ func readINI(path, section string) (map[string]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// The log is kept beside the settings and started again past this size.
+const maxLog = 5 << 20
+
+// logTo writes the log to a file from here on. Where that isn't possible it stays where it was.
+func logTo(path string) {
+	if fi, err := os.Stat(path); err == nil && fi.Size() > maxLog {
+		_ = os.Truncate(path, 0)
+	}
+	if f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
+		log.SetOutput(f)
+	}
 }

@@ -361,6 +361,7 @@ func main() {
 	name := flag.String("name", env("LINK_NAME"), "this site's name in the hub")
 	static := flag.String("printers", env("LINK_PRINTERS"), "printers to add by hand, family=ip,family=ip")
 	dataDir := flag.String("data", env("LINK_DATA"), "where this site's key and pairing are kept (default: beside the settings file, or /data)")
+	logFile := flag.String("log", "", "write the log to this file instead of the screen")
 	showKey := flag.Bool("show-key", false, "print this site's public key and exit")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
@@ -405,6 +406,9 @@ func main() {
 		}
 		fmt.Println(wire.PubString(k.Public))
 		return
+	}
+	if *logFile != "" {
+		logTo(*logFile)
 	}
 	run := func(ctx context.Context) { siteMain(ctx, load) }
 	if runAsService(run) {

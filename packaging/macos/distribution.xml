@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>OpenPrintHQ Link</title>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64" rootVolumeOnly="true"/>
+  <domains enable_localSystem="true" enable_currentUserHome="false" enable_anywhere="false"/>
+  <volume-check><allowed-os-versions><os-version min="13.0"/></allowed-os-versions></volume-check>
+  <license file="LICENSE.txt"/>
+  <conclusion file="conclusion.html" mime-type="text/html"/>
+  <choices-outline><line choice="link"/></choices-outline>
+  <choice id="link" title="OpenPrintHQ Link"><pkg-ref id="com.openprinthq.link"/></choice>
+  <pkg-ref id="com.openprinthq.link">link.pkg</pkg-ref>
+</installer-gui-script>

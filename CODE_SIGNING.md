@@ -14,7 +14,8 @@ Until then, check a download against the `SHA256SUMS` file of its release.
   and SignPath checks that each file came from that workflow before it signs it.
 - Every release is approved by hand before it is signed.
 
-The programs for macOS and Linux are not signed, and there is no installer for them yet. Every release has a
+The Mac installer and the program for Linux are not signed yet. The Mac installer will be signed with the maintainer's
+Apple Developer ID and checked by Apple. Every release has a
 `SHA256SUMS` file that lists all of its files.
 
 ## Team
