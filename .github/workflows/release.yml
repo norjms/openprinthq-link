@@ -41,10 +41,10 @@ jobs:
             --arch amd64,arm64 \
             --out cmd/link-site/rsrc \
             --manifest cli \
-            --product-name "ArtisanHub Link" \
+            --product-name "OpenPrintHQ Link" \
             --product-version "$NUMERIC.0" \
             --file-version "$NUMERIC.0" \
-            --file-description "ArtisanHub Link site connector" \
+            --file-description "OpenPrintHQ Link site connector" \
             --original-filename link-site.exe \
             --copyright "Copyright James Norman. AGPL-3.0-only."
       - name: Build
@@ -99,31 +99,64 @@ jobs:
             wix build packaging/windows/link-site.wxs -arch $a.msi `
               -ext WixToolset.Firewall.wixext -ext WixToolset.Util.wixext `
               -d Version=$env:NUMERIC -d BinDir="dist/windows-$($a.go)" -d SrcDir=. `
-              -o "msi/ArtisanHubLink-$env:VERSION-$($a.msi).msi"
+              -o "msi/OpenPrintHQLink-$env:VERSION-$($a.msi).msi"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
           Get-ChildItem msi
       - name: Install, check and remove the x64 installer
         shell: pwsh
         run: |
-          $msi = (Resolve-Path "msi/ArtisanHubLink-$env:VERSION-x64.msi").Path
+          $msi = (Resolve-Path "msi/OpenPrintHQLink-$env:VERSION-x64.msi").Path
           $p = Start-Process msiexec -Wait -PassThru -ArgumentList @('/i', "`"$msi`"", '/qn', '/l*v', 'install.log', 'HUBURL=https://hub.example.invalid', 'PAIRCODE=AAAA-AAAA-AAAA')
           if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 80; throw "install failed: $($p.ExitCode)" }
-          $svc = Get-Service ArtisanHubLink
+          $svc = Get-Service OpenPrintHQLink
           if ($svc.Status -ne 'Running') { throw "service is $($svc.Status)" }
           Start-Sleep -Seconds 10
-          $data = Join-Path $env:ProgramData 'ArtisanHub Link'
+          $data = Join-Path $env:ProgramData 'OpenPrintHQ Link'
           Get-Content (Join-Path $data 'config.ini')
           Get-Content (Join-Path $data 'link-site.log')
           if (-not (Test-Path (Join-Path $data 'site.key'))) { throw 'no site key was made' }
           (Get-Acl $data).Access | Format-Table IdentityReference, FileSystemRights, IsInherited
           if ((Get-Acl $data).Access | Where-Object { $_.IdentityReference -match 'Users$' }) { throw 'users can read the settings folder' }
-          & (Join-Path ${env:ProgramFiles} 'ArtisanHub Link\link-site.exe') -version
+          & (Join-Path ${env:ProgramFiles} 'OpenPrintHQ Link\link-site.exe') -version
           $p = Start-Process msiexec -Wait -PassThru -ArgumentList @('/x', "`"$msi`"", '/qn', '/l*v', 'uninstall.log')
           if ($p.ExitCode -ne 0) { Get-Content uninstall.log -Tail 80; throw "uninstall failed: $($p.ExitCode)" }
-          if (Get-Service ArtisanHubLink -ErrorAction SilentlyContinue) { throw 'service still installed' }
+          if (Get-Service OpenPrintHQLink -ErrorAction SilentlyContinue) { throw 'service still installed' }
           if (Test-Path $data) { throw 'settings folder left behind' }
           'install, run and uninstall: ok'
+      - name: Update the last version under the old name
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 0.2.1 was ArtisanHub Link. Its settings, pairing and key must come along, and nothing of it may stay.
+          gh release download v0.2.1 --repo $env:GITHUB_REPOSITORY --pattern 'ArtisanHubLink-0.2.1-x64.msi' --dir old
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $was = Join-Path $env:ProgramData 'ArtisanHub Link'
+          $data = Join-Path $env:ProgramData 'OpenPrintHQ Link'
+          $p = Start-Process msiexec -Wait -PassThru -ArgumentList @('/i', "`"$((Resolve-Path old/ArtisanHubLink-0.2.1-x64.msi).Path)`"", '/qn', 'HUBURL=https://hub.example.invalid', 'PAIRCODE=AAAA-AAAA-AAAA')
+          if ($p.ExitCode -ne 0) { throw "0.2.1 did not install: $($p.ExitCode)" }
+          Start-Sleep -Seconds 10
+          Set-Content (Join-Path $was 'site.json') '{"hub": "https://hub.example.invalid"}'
+          $before = foreach ($f in 'config.ini', 'site.json', 'site.key') { (Get-FileHash (Join-Path $was $f)).Hash }
+          # A higher number than 0.2.1 whatever this build is called: a run by hand is 0.0.0.
+          $next = if ([version]$env:NUMERIC -gt [version]'0.2.1') { $env:NUMERIC } else { '0.2.2' }
+          wix build packaging/windows/link-site.wxs -arch x64 -ext WixToolset.Firewall.wixext -ext WixToolset.Util.wixext `
+            -d Version=$next -d BinDir=dist/windows-amd64 -d SrcDir=. -o upgrade/link.msi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $msi = (Resolve-Path upgrade/link.msi).Path
+          $p = Start-Process msiexec -Wait -PassThru -ArgumentList @('/i', "`"$msi`"", '/qn', '/l*v', 'upgrade.log')
+          if ($p.ExitCode -ne 0) { Get-Content upgrade.log -Tail 80; throw "update failed: $($p.ExitCode)" }
+          $after = foreach ($f in 'config.ini', 'site.json', 'site.key') { (Get-FileHash (Join-Path $data $f)).Hash }
+          if (Compare-Object $before $after) { throw 'the settings, the pairing or the key changed' }
+          if ((Get-Service OpenPrintHQLink).Status -ne 'Running') { throw 'the new service is not running' }
+          if (Get-Service ArtisanHubLink -ErrorAction SilentlyContinue) { throw 'the old service is still there' }
+          foreach ($d in $was, (Join-Path $env:ProgramFiles 'ArtisanHub Link'), 'HKLM:\Software\ArtisanHub Link') { if (Test-Path $d) { throw "$d is still there" } }
+          $names = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -match 'HQ Link|Hub Link' | ForEach-Object DisplayName)
+          if ("$names" -ne 'OpenPrintHQ Link') { throw "installed programs: $names" }
+          $p = Start-Process msiexec -Wait -PassThru -ArgumentList @('/x', "`"$msi`"", '/qn')
+          if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
+          'update from 0.2.1: the settings, the pairing and the key came along'
       - id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -135,7 +168,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: artisanhub-link
+          project-slug: openprinthq-link
           signing-policy-slug: ${{ startsWith(github.ref, 'refs/tags/v') && 'release-signing' || 'test-signing' }}
           github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
           wait-for-completion: true
@@ -195,14 +228,16 @@ jobs:
           {
             echo "OpenPrintHQ Link $VERSION."
             echo
-            echo "This is a preview: pairing is by hand until the pairing code arrives. See the README."
+            echo "This is a preview. How to install and pair it is in the [README](https://github.com/$GITHUB_REPOSITORY/blob/main/README.md)."
             echo
             if [ "$SIGNED" = true ]; then
               echo "The Windows installers are signed. Free code signing provided by SignPath.io, certificate by SignPath Foundation."
             else
               echo "The Windows installers in this release are not signed yet. Check them against SHA256SUMS."
             fi
-            echo "macOS and Linux files are plain binaries for now; installers for them follow."
+            echo "macOS and Linux files are plain programs for now, without an installer."
+            echo
+            echo "[Code signing policy](https://github.com/$GITHUB_REPOSITORY/blob/main/CODE_SIGNING.md) and [privacy](https://github.com/$GITHUB_REPOSITORY/blob/main/PRIVACY.md)."
           } > notes.md
       - name: Publish
         env:

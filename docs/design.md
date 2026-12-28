@@ -83,7 +83,7 @@ limited to 10 per address every 10 minutes. Removing a site in the hub revokes i
 
 The site's private key is stored where only the service can read it: a file
 readable only by its owner in the data folder (`/data` in Docker,
-`C:\ProgramData\ArtisanHub Link` on Windows). Moving it to DPAPI and the macOS
+`C:\ProgramData\OpenPrintHQ Link` on Windows). Moving it to DPAPI and the macOS
 System keychain is planned.
 
 ## 4. The connection

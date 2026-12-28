@@ -25,11 +25,10 @@ Design and prototype. The prototype in this repository has carried real
 traffic from printers at a home network to a hub in Oracle Cloud. See
 [docs/spike.md](docs/spike.md) for what was tested and what it found.
 
-Early releases are out: the newest, 0.2.1, has Windows installers (MSI, x64
-and Arm) and site connector programs for Linux, macOS and Windows on the
-[Releases page](https://github.com/norjms/openprinthq-link/releases), and both
-container images below are published. The macOS and Linux packages in the
-table below are not built yet.
+Early releases are out on the
+[Releases page](https://github.com/norjms/openprinthq-link/releases): Windows
+installers (MSI, x64 and Arm) and site connector programs for Linux, macOS and
+Windows. Both container images below are published too.
 
 ## Documents
 
@@ -37,13 +36,13 @@ table below are not built yet.
   discovery, security, updates, packaging, and the installer flow.
 - [Prototype results](docs/spike.md)
 
-## Platforms (planned)
+## Platforms
 
 | Platform | Package |
 | --- | --- |
-| Windows 10 and 11, x64 and Arm | Signed MSI |
-| macOS 12 and later, Intel and Apple silicon | Signed and notarized pkg |
-| Linux x86-64 and arm64 (Debian, Ubuntu, Raspberry Pi OS, Fedora) | .deb, .rpm, apt and dnf repository |
+| Windows 10 and 11, x64 and Arm | installer (MSI), not signed yet |
+| macOS, Intel and Apple silicon | plain program, not signed; an installer is planned |
+| Linux x86-64 and arm64 | plain program; packages are planned |
 | Docker, amd64 and arm64 | ghcr.io/norjms/openprinthq-link |
 
 Installing the site connector needs administrator rights, because it runs as a
@@ -62,10 +61,13 @@ Releases are on the [Releases page](https://github.com/norjms/openprinthq-link/r
 add a printer site to get a pairing code, then:
 
 ```powershell
-msiexec /i ArtisanHubLink-<version>-x64.msi HUBURL=https://<your hub> PAIRCODE=<code>
+msiexec /i OpenPrintHQLink-<version>-x64.msi HUBURL=https://<your hub> PAIRCODE=<code>
 ```
 
-The service is called **ArtisanHub Link** and keeps its log in `C:\ProgramData\ArtisanHub Link`.
+The service is called **OpenPrintHQ Link** and keeps its log in `C:\ProgramData\OpenPrintHQ Link`.
+
+Up to 0.2.1 it was called ArtisanHub Link. Installing a newer version over it replaces it and takes its settings,
+pairing and key along, so the site doesn't have to be paired again.
 
 ## Docker
 
@@ -88,9 +90,8 @@ whether PrusaLink answers, every ten minutes. `LINK_PROBE=off` turns that off.
 
 ## Code signing
 
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
-[SignPath Foundation](https://signpath.org/). See the [code signing policy](CODE_SIGNING.md) and
-[privacy](PRIVACY.md).
+No release is signed yet. The [code signing policy](CODE_SIGNING.md) says what will be signed and how. What Link
+stores and sends is in [privacy](PRIVACY.md).
 
 ## Building the prototype
 

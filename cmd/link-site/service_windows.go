@@ -14,7 +14,13 @@ import (
 	"golang.org/x/sys/windows/svc"
 )
 
-const serviceName = "ArtisanHubLink"
+const serviceName = "OpenPrintHQLink"
+
+// folderName is the settings folder under %ProgramData%, and oldFolderName what it was called up to 0.2.1.
+const (
+	folderName    = "OpenPrintHQ Link"
+	oldFolderName = "ArtisanHub Link"
+)
 
 // The log is kept beside the settings and started again past this size.
 const maxLog = 5 << 20
@@ -62,7 +68,12 @@ func runAsService(run func(context.Context)) bool {
 		return false
 	}
 	if dir := os.Getenv("ProgramData"); dir != "" {
-		path := filepath.Join(dir, "ArtisanHub Link", "link-site.log")
+		// The installer waits for this service before it removes the old version and its folder. Ending here
+		// makes it put the old version back, so the key is never lost.
+		if err := moveSettings(filepath.Join(dir, oldFolderName), filepath.Join(dir, folderName)); err != nil {
+			log.Fatalf("the settings of the version before could not be taken over: %v", err)
+		}
+		path := filepath.Join(dir, folderName, "link-site.log")
 		if fi, err := os.Stat(path); err == nil && fi.Size() > maxLog {
 			_ = os.Truncate(path, 0)
 		}
