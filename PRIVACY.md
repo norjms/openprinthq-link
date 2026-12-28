@@ -11,17 +11,18 @@ OpenPrintHQ Link collects no personal data and has no telemetry.
 - **On your local network:** it listens for printers announcing themselves (SSDP and mDNS) and asks
   for them. These messages stay on the local network.
 - **To GitHub, when automatic updates are on:** a request for the latest release, once a day, and the
-  download of a new release. GitHub sees the request as it would any download. Automatic updates can
-  be turned off when installing, or later in the hub, for each site. Automatic updates are not
-  built yet: up to 0.2.1 the site connector does not update itself or contact GitHub.
+  download of a new release. GitHub sees the request as it would any download. Automatic updates are
+  not built yet: today the site connector does not update itself or contact GitHub.
 
 ## What stays on the computer
 
-The settings, the site's private key and a log, in a folder only the service and administrators can
-read (`%ProgramData%\ArtisanHub Link` on Windows, `/var/lib/artisanhub-link` on Linux,
-`/Library/Application Support/ArtisanHub Link` on macOS). The log holds printer addresses and
+The settings, the site's private key and, on Windows, a log. On Windows they are in
+`%ProgramData%\OpenPrintHQ Link`, which only the service and administrators can read (`ArtisanHub Link` up
+to 0.2.1; an update moves them). In Docker they are in the `/data` volume, and on macOS and Linux in the
+folder you choose with `-data`. The log holds printer addresses and
 connection events, never printer passwords or access codes, which the site connector never sees.
 
 ## Removing it
 
-Uninstalling removes the program, its service, its settings, its key and its log.
+On Windows, uninstalling removes the program, its service, its settings, its key and its log. Elsewhere,
+delete the program and its folder or volume.

@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
-  ArtisanHub Link site connector for Windows.
-  Installs link-site.exe as the ArtisanHubLink service, running as Local Service.
-  Settings and the site's key live in %ProgramData%\ArtisanHub Link, readable
+  OpenPrintHQ Link site connector for Windows.
+  Installs link-site.exe as the OpenPrintHQLink service, running as Local Service.
+  Settings and the site's key live in %ProgramData%\OpenPrintHQ Link, readable
   only by the service, SYSTEM and administrators.
+  Up to 0.2.1 this was ArtisanHub Link, with its own service and folders. The UpgradeCode is the same, so
+  that version is replaced: this one is installed and started first, and its service copies the old
+  settings folder before the old version is removed with it (moveSettings in cmd/link-site).
   Optional properties: HUBURL and PAIRCODE write the hub address and the pairing code the hub shows.
   Build: wix build link-site.wxs -arch x64 -ext WixToolset.Firewall.wixext
          -ext WixToolset.Util.wixext -d Version=0.1.0 -d BinDir=... -d SrcDir=...
@@ -12,30 +15,30 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall"
      xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
-  <Package Name="ArtisanHub Link"
-           Manufacturer="ArtisanHub"
+  <Package Name="OpenPrintHQ Link"
+           Manufacturer="OpenPrintHQ"
            Version="$(var.Version)"
            UpgradeCode="1325E3DA-9944-4E5D-8FBC-B8326F9A1020"
            Scope="perMachine"
            Compressed="yes">
-    <SummaryInformation Description="ArtisanHub Link site connector" />
+    <SummaryInformation Description="OpenPrintHQ Link site connector" />
 
-    <!-- Install the new version before removing the old one, so the shared
+    <!-- Install and start the new version before removing the old one, so the
          settings folder and the site's key survive an upgrade. -->
     <MajorUpgrade Schedule="afterInstallExecute"
-                  DowngradeErrorMessage="A newer version of ArtisanHub Link is already installed." />
+                  DowngradeErrorMessage="A newer version of OpenPrintHQ Link is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <Property Id="HUBURL" Secure="yes" />
     <Property Id="PAIRCODE" Secure="yes" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/norjms/artisanhub-link" />
-    <Property Id="ARPHELPLINK" Value="https://github.com/norjms/artisanhub-link/issues" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/norjms/openprinthq-link" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/norjms/openprinthq-link/issues" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="ArtisanHub Link" />
+      <Directory Id="INSTALLFOLDER" Name="OpenPrintHQ Link" />
     </StandardDirectory>
     <StandardDirectory Id="CommonAppDataFolder">
-      <Directory Id="DATADIR" Name="ArtisanHub Link" />
+      <Directory Id="DATADIR" Name="OpenPrintHQ Link" />
     </StandardDirectory>
 
     <ComponentGroup Id="LinkSite">
@@ -44,14 +47,14 @@
           <!-- Printers announce themselves on the local network (SSDP, mDNS).
                Only the local subnet may reach the service. -->
           <fw:FirewallException Id="LinkDiscovery"
-                                Name="ArtisanHub Link printer discovery"
+                                Name="OpenPrintHQ Link printer discovery"
                                 Protocol="udp"
                                 Scope="localSubnet"
                                 Profile="all" />
         </File>
-        <ServiceInstall Name="ArtisanHubLink"
-                        DisplayName="ArtisanHub Link"
-                        Description="Connects the 3D printers on this network to your ArtisanHub hub."
+        <ServiceInstall Name="OpenPrintHQLink"
+                        DisplayName="OpenPrintHQ Link"
+                        Description="Connects the 3D printers on this network to your OpenPrintHQ hub."
                         Type="ownProcess"
                         Start="auto"
                         ErrorControl="normal"
@@ -65,7 +68,7 @@
                               ResetPeriodInDays="1" />
         </ServiceInstall>
         <ServiceControl Id="LinkService"
-                        Name="ArtisanHubLink"
+                        Name="OpenPrintHQLink"
                         Start="install"
                         Stop="both"
                         Remove="uninstall"
@@ -77,27 +80,27 @@
       </Component>
 
       <!-- Settings folder: only SYSTEM, administrators and Local Service. -->
-      <Component Id="DataFolder" Directory="DATADIR" Guid="5D669DBC-2A35-48BA-98B5-2F8AA8BFDE3C">
+      <Component Id="DataFolder" Directory="DATADIR" Guid="8C1E2B57-4D0A-4F6B-9E3B-7A61C0D2F945">
         <CreateFolder>
           <PermissionEx Sddl="O:SYG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;LS)" />
         </CreateFolder>
         <RemoveFile Id="DataFiles" Name="*" On="uninstall" />
         <RemoveFolder Id="DataFolderRemove" On="uninstall" />
-        <RemoveRegistryKey Root="HKLM" Key="Software\ArtisanHub Link" Action="removeOnUninstall" />
+        <RemoveRegistryKey Root="HKLM" Key="Software\OpenPrintHQ Link" Action="removeOnUninstall" />
       </Component>
 
       <!-- Written only when given; kept across upgrades. -->
       <Component Id="ConfigHub" Directory="DATADIR" Condition="HUBURL" Permanent="yes">
-        <RegistryValue Root="HKLM" Key="Software\ArtisanHub Link" Name="HubSet" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\OpenPrintHQ Link" Name="HubSet" Type="integer" Value="1" KeyPath="yes" />
         <IniFile Id="IniHub" Action="addLine" Directory="DATADIR" Name="config.ini" Section="link" Key="hub" Value="[HUBURL]" />
       </Component>
       <Component Id="ConfigPairCode" Directory="DATADIR" Condition="PAIRCODE" Permanent="yes">
-        <RegistryValue Root="HKLM" Key="Software\ArtisanHub Link" Name="PairCodeSet" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\OpenPrintHQ Link" Name="PairCodeSet" Type="integer" Value="1" KeyPath="yes" />
         <IniFile Id="IniPairCode" Action="addLine" Directory="DATADIR" Name="config.ini" Section="link" Key="code" Value="[PAIRCODE]" />
       </Component>
     </ComponentGroup>
 
-    <Feature Id="Main" Title="ArtisanHub Link">
+    <Feature Id="Main" Title="OpenPrintHQ Link">
       <ComponentGroupRef Id="LinkSite" />
     </Feature>
   </Package>
