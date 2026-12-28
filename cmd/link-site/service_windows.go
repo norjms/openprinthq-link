@@ -22,9 +22,6 @@ const (
 	oldFolderName = "ArtisanHub Link"
 )
 
-// The log is kept beside the settings and started again past this size.
-const maxLog = 5 << 20
-
 type handler struct{ run func(context.Context) }
 
 func (h handler) Execute(_ []string, req <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
@@ -74,12 +71,7 @@ func runAsService(run func(context.Context)) bool {
 			log.Fatalf("the settings of the version before could not be taken over: %v", err)
 		}
 		path := filepath.Join(dir, folderName, "link-site.log")
-		if fi, err := os.Stat(path); err == nil && fi.Size() > maxLog {
-			_ = os.Truncate(path, 0)
-		}
-		if f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
-			log.SetOutput(f)
-		}
+		logTo(path)
 	}
 	if err := svc.Run(serviceName, handler{run}); err != nil {
 		log.Printf("service: %v", err)

@@ -16,13 +16,14 @@ OpenPrintHQ Link collects no personal data and has no telemetry.
 
 ## What stays on the computer
 
-The settings, the site's private key and, on Windows, a log. On Windows they are in
+The settings, the site's private key and, on Windows and macOS, a log. On Windows they are in
 `%ProgramData%\OpenPrintHQ Link`, which only the service and administrators can read (`ArtisanHub Link` up
-to 0.2.1; an update moves them). In Docker they are in the `/data` volume, and on macOS and Linux in the
-folder you choose with `-data`. The log holds printer addresses and
+to 0.2.1; an update moves them). On macOS they are in
+`/Library/Application Support/OpenPrintHQ Link`, with the same limit. In Docker they are in the `/data` volume, and on
+Linux in the folder you choose with `-data`. The log holds printer addresses and
 connection events, never printer passwords or access codes, which the site connector never sees.
 
 ## Removing it
 
-On Windows, uninstalling removes the program, its service, its settings, its key and its log. Elsewhere,
+On Windows and macOS, uninstalling removes the program, its service, its settings, its key and its log. Elsewhere,
 delete the program and its folder or volume.

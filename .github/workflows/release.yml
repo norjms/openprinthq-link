@@ -19,8 +19,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       numeric: ${{ steps.version.outputs.numeric }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - id: version
@@ -63,7 +63,7 @@ jobs:
             fi
             cp LICENSE "dist/$os-$arch/"
           done
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: binaries
           path: dist/
@@ -81,8 +81,8 @@ jobs:
     outputs:
       signed: ${{ steps.collect.outputs.signed }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: binaries
           path: dist
@@ -158,7 +158,7 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
           'update from 0.2.1: the settings, the pairing and the key came along'
       - id: upload
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-unsigned
           path: msi/*.msi
@@ -190,13 +190,54 @@ jobs:
             Copy-Item msi/*.msi out/
             "signed=false" >> $env:GITHUB_OUTPUT
           }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
           path: out/*.msi
 
+  macos:
+    needs: binaries
+    runs-on: macos-15
+    env:
+      NUMERIC: ${{ needs.binaries.outputs.numeric }}
+      VERSION: ${{ needs.binaries.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binaries
+          path: dist
+      - name: Build the installer
+        run: packaging/macos/build.sh "$NUMERIC" dist/darwin-arm64/link-site dist/darwin-amd64/link-site "OpenPrintHQLink-$VERSION.pkg"
+      - name: Install, check, install again and remove
+        run: |
+          data="/Library/Application Support/OpenPrintHQ Link"
+          sudo installer -pkg "OpenPrintHQLink-$VERSION.pkg" -target /
+          sleep 5
+          ps -axo user,comm | grep link-site | tee running
+          grep -q '^daemon ' running
+          [ "$(stat -f '%Su %Lp' "$data")" = 'daemon 700' ]
+          sudo shasum "$data/site.key" | tee key
+          if sudo openprinthq-link connect https://hub.example.invalid AAAA-AAAA-AAAA Workshop; then echo 'it says it is connected'; exit 1; fi
+          sudo grep -q '^hub=https://hub.example.invalid' "$data/config.ini"
+          sudo openprinthq-link log
+          sudo installer -pkg "OpenPrintHQLink-$VERSION.pkg" -target /
+          sleep 5
+          sudo shasum -c key
+          sudo launchctl print system/com.openprinthq.link | grep 'state = running'
+          sudo openprinthq-link uninstall
+          sleep 2
+          if pgrep link-site; then echo 'still running'; exit 1; fi
+          for f in "$data" '/Library/OpenPrintHQ Link' /Library/LaunchDaemons/com.openprinthq.link.plist /usr/local/bin/openprinthq-link; do
+            if [ -e "$f" ]; then echo "$f is still there"; exit 1; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos
+          path: OpenPrintHQLink-*.pkg
+
   release:
-    needs: [binaries, windows]
+    needs: [binaries, windows, macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
@@ -205,14 +246,18 @@ jobs:
       VERSION: ${{ needs.binaries.outputs.version }}
       SIGNED: ${{ needs.windows.outputs.signed }}
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: binaries
           path: dist
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows
           path: windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos
+          path: macos
       - name: Package
         run: |
           mkdir out
@@ -223,7 +268,7 @@ jobs:
               *) chmod +x "$d"/link-*; tar -C "$d" -czf "out/openprinthq-link-$VERSION-$name.tar.gz" . ;;
             esac
           done
-          cp windows/*.msi out/
+          cp windows/*.msi macos/*.pkg out/
           (cd out && sha256sum ./* > SHA256SUMS)
           {
             echo "OpenPrintHQ Link $VERSION."
@@ -235,7 +280,7 @@ jobs:
             else
               echo "The Windows installers in this release are not signed yet. Check them against SHA256SUMS."
             fi
-            echo "macOS and Linux files are plain programs for now, without an installer."
+            echo "The Mac installer is not approved by Apple yet: open it once, then press Open Anyway in System Settings > Privacy & Security. For Linux there is a plain program, or Docker."
             echo
             echo "[Code signing policy](https://github.com/$GITHUB_REPOSITORY/blob/main/CODE_SIGNING.md) and [privacy](https://github.com/$GITHUB_REPOSITORY/blob/main/PRIVACY.md)."
           } > notes.md

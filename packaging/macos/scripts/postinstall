@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# Makes the settings folder, which only the service (as "daemon") and administrators can read, and starts the service.
+set -eu
+data="/Library/Application Support/OpenPrintHQ Link"
+mkdir -p "$data"
+chown -R daemon:daemon "$data"
+chmod 700 "$data"
+launchctl bootout system/com.openprinthq.link 2>/dev/null || true
+i=0 # the old one may need a moment to end
+until launchctl bootstrap system /Library/LaunchDaemons/com.openprinthq.link.plist; do
+	i=$((i + 1))
+	[ $i -lt 10 ] || exit 1
+	sleep 1
+done

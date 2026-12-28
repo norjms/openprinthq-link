@@ -26,9 +26,8 @@ traffic from printers at a home network to a hub in Oracle Cloud. See
 [docs/spike.md](docs/spike.md) for what was tested and what it found.
 
 Early releases are out on the
-[Releases page](https://github.com/norjms/openprinthq-link/releases): Windows
-installers (MSI, x64 and Arm) and site connector programs for Linux, macOS and
-Windows. Both container images below are published too.
+[Releases page](https://github.com/norjms/openprinthq-link/releases): installers
+for Windows (MSI, x64 and Arm) and macOS (pkg), and site connector programs for Linux, macOS and Windows. Both container images below are published too.
 
 ## Documents
 
@@ -41,7 +40,7 @@ Windows. Both container images below are published too.
 | Platform | Package |
 | --- | --- |
 | Windows 10 and 11, x64 and Arm | installer (MSI), not signed yet |
-| macOS, Intel and Apple silicon | plain program, not signed; an installer is planned |
+| macOS 13 or later, Intel and Apple silicon | installer (pkg), not signed yet |
 | Linux x86-64 and arm64 | plain program; packages are planned |
 | Docker, amd64 and arm64 | ghcr.io/norjms/openprinthq-link |
 
@@ -68,6 +67,18 @@ The service is called **OpenPrintHQ Link** and keeps its log in `C:\ProgramData\
 
 Up to 0.2.1 it was called ArtisanHub Link. Installing a newer version over it replaces it and takes its settings,
 pairing and key along, so the site doesn't have to be paired again.
+
+## Trying the preview on a Mac
+
+Open `OpenPrintHQLink-<version>.pkg` from the [Releases page](https://github.com/norjms/openprinthq-link/releases). Apple
+hasn't approved it yet, so open it once, then press **Open Anyway** in System Settings > Privacy & Security. Then, in
+Terminal, with the hub's address and a pairing code:
+
+```sh
+sudo openprinthq-link connect https://<your hub> <code>
+```
+
+`sudo openprinthq-link log` shows what it does, and `sudo openprinthq-link uninstall` removes it with its settings and key.
 
 ## Docker
 
