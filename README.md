@@ -99,9 +99,11 @@ that listen for them), Klipper and OctoPrint by mDNS, and Prusa printers on the 
 Core One, XL, MINI), which announce nothing, by asking each address of the site's own /24 network on port 80
 whether PrusaLink answers, every ten minutes. `LINK_PROBE=off` turns that off.
 
-## Code signing
+## Code signing policy
 
-No release is signed yet. The [code signing policy](CODE_SIGNING.md) says what will be signed and how. What Link
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). The project is applying for this, and no release is signed yet.
+
+The [code signing policy](CODE_SIGNING.md) says what will be signed and how. What Link
 stores and sends is in [privacy](PRIVACY.md).
 
 ## Building the prototype
