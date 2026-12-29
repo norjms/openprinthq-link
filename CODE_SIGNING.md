@@ -1,5 +1,7 @@
 # Code signing policy
 
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
 No release is signed yet. OpenPrintHQ Link is preparing its application to
 [SignPath Foundation](https://signpath.org/), which gives open source projects free code signing for Windows
 through [SignPath.io](https://about.signpath.io/). This page says how signing works once that is in place.
