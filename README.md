@@ -70,9 +70,8 @@ pairing and key along, so the site doesn't have to be paired again.
 
 ## Trying the preview on a Mac
 
-Open `OpenPrintHQLink-<version>.pkg` from the [Releases page](https://github.com/norjms/openprinthq-link/releases). Apple
-hasn't approved it yet, so open it once, then press **Open Anyway** in System Settings > Privacy & Security. Then, in
-Terminal, with the hub's address and a pairing code:
+Open `OpenPrintHQLink-<version>.pkg` from the [Releases page](https://github.com/norjms/openprinthq-link/releases). It
+is signed, and checked by Apple. Then, in Terminal, with the hub's address and a pairing code:
 
 ```sh
 sudo openprinthq-link connect https://<your hub> <code>
