@@ -40,7 +40,7 @@ for Windows (MSI, x64 and Arm) and macOS (pkg), and site connector programs for 
 | Platform | Package |
 | --- | --- |
 | Windows 10 and 11, x64 and Arm | installer (MSI), not signed yet |
-| macOS 13 or later, Intel and Apple silicon | installer (pkg), not signed yet |
+| macOS 13 or later, Intel and Apple silicon | installer (pkg), signed and checked by Apple |
 | Linux x86-64 and arm64 | plain program; packages are planned |
 | Docker, amd64 and arm64 | ghcr.io/norjms/openprinthq-link |
 
