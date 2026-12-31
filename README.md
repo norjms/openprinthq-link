@@ -56,12 +56,15 @@ GNU Affero General Public License v3.0 only. See [LICENSE](LICENSE).
 
 ## Trying the preview on Windows
 
-Releases are on the [Releases page](https://github.com/norjms/openprinthq-link/releases). In the hub,
-add a printer site to get a pairing code, then:
+Download the installer from the [Releases page](https://github.com/norjms/openprinthq-link/releases) and open it. In the
+hub's settings, under Printers, make a pairing code. The page shows a line with the hub's address and the code: right-click
+Start, choose **Terminal (Admin)**, and run it. It writes both into Link's settings and starts it again:
 
 ```powershell
-msiexec /i OpenPrintHQLink-<version>-x64.msi HUBURL=https://<your hub> PAIRCODE=<code>
+$d="$env:ProgramData\OpenPrintHQ Link"; Set-Content "$d\config.ini" '[link]','hub=https://<your hub>','code=<code>'; Remove-Item "$d\site.json" -ErrorAction Ignore; Restart-Service OpenPrintHQLink
 ```
+
+Or give both to the installer: `msiexec /i OpenPrintHQLink-<version>-x64.msi HUBURL=https://<your hub> PAIRCODE=<code>`.
 
 The service is called **OpenPrintHQ Link** and keeps its log in `C:\ProgramData\OpenPrintHQ Link`.
 
