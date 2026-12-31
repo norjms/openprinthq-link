@@ -124,6 +124,23 @@ jobs:
           if (Get-Service OpenPrintHQLink -ErrorAction SilentlyContinue) { throw 'service still installed' }
           if (Test-Path $data) { throw 'settings folder left behind' }
           'install, run and uninstall: ok'
+      - name: Connect as the hub's page says
+        shell: pwsh
+        run: |
+          # Someone who opened the installer without a code runs the line the hub shows with its pairing code.
+          $msi = (Resolve-Path "msi/OpenPrintHQLink-$env:VERSION-x64.msi").Path
+          $p = Start-Process msiexec -Wait -PassThru -ArgumentList @('/i', "`"$msi`"", '/qn')
+          if ($p.ExitCode -ne 0) { throw "install failed: $($p.ExitCode)" }
+          $d="$env:ProgramData\OpenPrintHQ Link"; Set-Content "$d\config.ini" '[link]','hub=https://hub.example.invalid','code=AAAA-AAAA-AAAA'; Remove-Item "$d\site.json" -ErrorAction Ignore; Restart-Service OpenPrintHQLink
+          Start-Sleep -Seconds 10
+          if ((Get-Service OpenPrintHQLink).Status -ne 'Running') { throw 'the service is not running' }
+          $log = Get-Content "$d\link-site.log" -Raw
+          $log
+          if ($log -notmatch 'hub\.example\.invalid') { throw 'Link did not read the hub and the code' }
+          $p = Start-Process msiexec -Wait -PassThru -ArgumentList @('/x', "`"$msi`"", '/qn')
+          if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
+          if (Test-Path $d) { throw 'settings folder left behind' }
+          'connected as the page says: ok'
       - name: Update the last version under the old name
         shell: pwsh
         env:
