@@ -79,7 +79,12 @@ Pairing creates trust in both directions with one short code.
 Both screens show the same short fingerprint (four groups of hex, worked out
 from both public keys) so a careful owner can compare them. The site checks the
 hub's fingerprint itself and refuses to pair if they differ. Pairing tries are
-limited to 10 per address every 10 minutes. Removing a site in the hub revokes its key at once.
+limited to 10 per address every 10 minutes.
+
+Removing a site in the hub revokes its key at once: its connection and every
+connection through it end, and the key it still has is refused. The overlay
+addresses of its printers are never given to another printer, because the farm
+may still have a printer, with its access code, at one of them.
 
 The site's private key is stored where only the service can read it: a file
 readable only by its owner in the data folder (`/data` in Docker,
