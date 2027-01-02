@@ -23,6 +23,9 @@ type Site struct {
 type state struct {
 	Sites    []Site            `json:"sites"`
 	Overlays map[string]string `json:"overlays"` // site|printer identity -> overlay address
+	// Overlay addresses of removed sites' printers. The farm may still have a printer at one, with its key, so
+	// no other printer ever gets it.
+	Retired []string `json:"retired,omitempty"`
 }
 
 func loadState(path string) (*state, error) {

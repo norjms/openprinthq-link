@@ -234,6 +234,13 @@ func (h *hub) handleLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.mu.Lock()
+	// Removed between its handshake and now: its key no longer counts.
+	if h.siteByID(siteID) == nil {
+		h.mu.Unlock()
+		log.Printf("site %s was removed while it connected", siteID)
+		sess.Close()
+		return
+	}
 	// One live connection per site key: the first one stays. A second copy (a cloned VM, a second
 	// install with the same key) is refused and shown, rather than both knocking each other off.
 	if old := h.live[siteID]; old != nil && !old.sess.IsClosed() {
@@ -285,6 +292,9 @@ func (h *hub) freeAddrLocked() (netip.Addr, bool) {
 	for _, a := range h.st.Overlays {
 		used[a] = true
 	}
+	for _, a := range h.st.Retired {
+		used[a] = true
+	}
 	base := h.prefix.Addr().As4()
 	start := binary.BigEndian.Uint32(base[:])
 	size := uint32(1) << (32 - h.prefix.Bits())
@@ -305,6 +315,21 @@ func (h *hub) freeAddrLocked() (netip.Addr, bool) {
 func (h *hub) report(siteID string, ps []wire.Printer) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.reportLocked(siteID, ps)
+}
+
+// reportFrom takes a report from a live connection, and drops one that comes in after its site was removed.
+func (h *hub) reportFrom(siteID string, ls *liveSite, ps []wire.Printer) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.live[siteID] != ls {
+		return false
+	}
+	h.reportLocked(siteID, ps)
+	return true
+}
+
+func (h *hub) reportLocked(siteID string, ps []wire.Printer) {
 	seen := map[netip.Addr]bool{}
 	changed := false
 	for _, p := range ps {
@@ -398,7 +423,9 @@ func (h *hub) siteStream(siteID string, ls *liveSite, st *yamux.Stream) {
 		if err := wire.ReadJSONLine(r, &ps); err != nil {
 			return
 		}
-		h.report(siteID, ps)
+		if !h.reportFrom(siteID, ls, ps) {
+			return
+		}
 	}
 }
 
@@ -542,6 +569,8 @@ func (h *hub) status() map[string]any {
 		"open_codes": h.codes.Count(), "sites": sites}
 }
 
+// revoke removes a site: its key stops working, its connection and every connection through it end now, and
+// the addresses its printers had are never given to another printer.
 func (h *hub) revoke(id string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -558,8 +587,9 @@ func (h *hub) revoke(id string) bool {
 		return false
 	}
 	h.st.Sites = kept
-	for k := range h.st.Overlays {
+	for k, a := range h.st.Overlays {
 		if strings.HasPrefix(k, id+"|") {
+			h.st.Retired = append(h.st.Retired, a)
 			delete(h.st.Overlays, k)
 		}
 	}
@@ -572,6 +602,7 @@ func (h *hub) revoke(id string) bool {
 		ls.sess.Close()
 		delete(h.live, id)
 	}
+	delete(h.dupAt, id)
 	h.saveLocked()
 	log.Printf("site %s removed; its key no longer connects", id)
 	return true

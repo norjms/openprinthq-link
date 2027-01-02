@@ -2,13 +2,18 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/coder/websocket"
+	"github.com/hashicorp/yamux"
 	"github.com/norjms/openprinthq-link/internal/wire"
 )
 
@@ -126,6 +131,123 @@ func TestRevokeForgetsSite(t *testing.T) {
 	}
 	if len(h.st.Overlays) != 0 || len(h.byAddr) != 0 || h.siteByKey(site.Public) != nil {
 		t.Fatal("revoked site left state behind")
+	}
+}
+
+// The farm may still have a removed site's printer, with its key, at the address it had. Another site's printer
+// must never answer there, also after a restart.
+func TestRemovedSitesAddressesAreNotGivenOut(t *testing.T) {
+	dir := t.TempDir()
+	h := testHub(t, dir)
+	h.st.Sites = append(h.st.Sites, Site{ID: "s1", Name: "x", PublicKey: "k"})
+	h.report("s1", []wire.Printer{{IP: "10.0.0.2", Family: "octoprint"}, {IP: "10.0.0.3", Family: "moonraker"}})
+	had := map[string]bool{}
+	for _, a := range h.st.Overlays {
+		had[a] = true
+	}
+	if !h.revoke("s1") || len(had) != 2 {
+		t.Fatal("revoke failed")
+	}
+	h2 := testHub(t, dir)
+	h2.report("s2", []wire.Printer{{IP: "10.0.0.2", Family: "octoprint"}, {IP: "10.0.0.3", Family: "moonraker"}})
+	if len(h2.st.Overlays) != 2 {
+		t.Fatalf("the new site's printers have no addresses: %v", h2.st.Overlays)
+	}
+	for k, a := range h2.st.Overlays {
+		if had[a] {
+			t.Fatalf("%s got %s, which was a removed site's", k, a)
+		}
+	}
+}
+
+// A removed site is cut off at once, and its old key, which the lost computer still has, connects no more.
+func TestRemovedSiteIsCutOffAndCannotComeBack(t *testing.T) {
+	dir := t.TempDir()
+	h := testHub(t, dir)
+	srv := httptest.NewServer(h.publicHandler())
+	defer srv.Close()
+	site, _ := wire.LoadOrCreateKey(filepath.Join(dir, "site.key"))
+	code, _ := h.codes.Make("Home")
+	_, pr := pair(t, srv, code, wire.PubString(site.Public))
+
+	connect := func() (*yamux.Session, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		t.Cleanup(cancel)
+		ws, _, err := websocket.Dial(ctx, srv.URL+"/link", nil)
+		if err != nil {
+			return nil, err
+		}
+		ws.SetReadLimit(-1)
+		conn, err := wire.SiteHandshake(websocket.NetConn(ctx, ws, websocket.MessageBinary), site, h.static.Public)
+		if err != nil {
+			return nil, err
+		}
+		cfg := yamux.DefaultConfig()
+		cfg.LogOutput = io.Discard
+		return yamux.Client(conn, cfg)
+	}
+	sess, err := connect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := sess.OpenStream()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = st.Write([]byte{wire.KindPrinter})
+	_ = wire.WriteJSONLine(st, wire.Hello{Version: "test"})
+	report := []wire.Printer{{IP: "10.0.0.2", Family: "octoprint"}}
+	_ = wire.WriteJSONLine(st, report)
+	online := func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		for _, e := range h.byAddr {
+			if e.Online {
+				return true
+			}
+		}
+		return false
+	}
+	for i := 0; i < 100 && !online(); i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !online() {
+		t.Fatal("the site's printer never came online")
+	}
+	h.mu.Lock()
+	ls := h.live[pr.SiteID]
+	h.mu.Unlock()
+	if !h.revoke(pr.SiteID) {
+		t.Fatal("revoke failed")
+	}
+	select {
+	case <-sess.CloseChan():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the removed site is still connected")
+	}
+	// A report that was already on its way leaves nothing behind.
+	if h.reportFrom(pr.SiteID, ls, report) || len(h.st.Overlays) != 0 || len(h.byAddr) != 0 {
+		t.Fatal("a removed site's report was taken")
+	}
+	again, err := connect()
+	if err == nil {
+		select {
+		case <-again.CloseChan():
+		case <-time.After(5 * time.Second):
+			t.Fatal("the old key connected again")
+		}
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.live) != 0 {
+		t.Fatal("a removed site is live")
+	}
+	// The used code does not pair it again either.
+	h.mu.Unlock()
+	resp, _ := pair(t, srv, code, wire.PubString(site.Public))
+	h.mu.Lock()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("its old code paired again: %d", resp.StatusCode)
 	}
 }
 
